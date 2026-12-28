@@ -344,3 +344,30 @@ describe('changes and field values', () => {
     expect(sentParams().get('all_formats')).toBe('1');
   });
 });
+
+describe('user agent', () => {
+  const browser = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0';
+  const sentAgents = () =>
+    fetchMock.mock.calls.map(call => new Headers(call[1]?.headers).get('User-Agent'));
+
+  beforeEach(() => respondWith([{ lat: '1', lon: '2', display_name: 'A' }]));
+
+  test("is the library's name and version outside browsers", async () => {
+    const node = new BmltClient({ serverURL: 'https://example.org' });
+    await node.getFormats();
+    await node.geocodeAddress('A');
+    const name = expect.stringMatching(/^bmlt-query-client\/\d+\.\d+\.\d+/);
+    expect(sentAgents()).toEqual([name, name]);
+  });
+
+  test('is left to the browser unless one is chosen', async () => {
+    vi.stubGlobal('navigator', { userAgent: browser });
+    const web = new BmltClient({ serverURL: 'https://example.org' });
+    expect(web.getUserAgent()).toBe(browser);
+    await web.getFormats();
+    await web.geocodeAddress('A');
+    web.setUserAgent('my-app/1');
+    await web.getFormats();
+    expect(sentAgents()).toEqual([null, null, 'my-app/1']);
+  });
+});

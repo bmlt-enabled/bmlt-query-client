@@ -36,6 +36,7 @@ import {
   validateRadius,
 } from '../utils/url-builder';
 import { ErrorHandler } from '../utils/errors';
+import { defaultUserAgent, userAgentHeaders } from '../utils/user-agent';
 import { transformMeeting, transformServerInfo, transformCoverageArea } from '../utils/transforms';
 
 export interface BmltClientOptions {
@@ -51,7 +52,7 @@ export interface BmltClientOptions {
    */
   timeout?: number;
 
-  /** User agent string */
+  /** User agent string. Default: the browser's own, or this library's name and version elsewhere */
   userAgent?: string;
 
   /** Geocoding options */
@@ -107,7 +108,7 @@ export class BmltClient {
       serverURL,
       defaultFormat = BmltDataFormat.JSON,
       timeout = 30000,
-      userAgent = 'bmlt-query-client/1.0.0',
+      userAgent = defaultUserAgent(),
       geocodingOptions = {},
       enableGeocoding = true,
     } = options;
@@ -147,7 +148,7 @@ export class BmltClient {
       try {
         response = await fetch(url, {
           method: 'GET',
-          headers: { 'User-Agent': this.userAgent },
+          headers: userAgentHeaders(this.userAgent),
           signal: controller.signal,
         });
         restartTimeout();

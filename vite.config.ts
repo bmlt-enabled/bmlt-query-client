@@ -3,9 +3,11 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import dts from 'unplugin-dts/vite';
+import pkg from './package.json' with { type: 'json' };
 
 // ES Module build for direct browser import via <script type="module">
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     dts({
       outDirs: 'dist',

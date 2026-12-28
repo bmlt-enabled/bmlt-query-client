@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-28
+
+### Changed
+
+- In browsers, requests use the browser's own user agent unless you set `userAgent`. The library's custom one cost Firefox and Safari an extra CORS preflight request.
+- Elsewhere the default user agent has the real version (e.g. `bmlt-query-client/1.7.1`) instead of always `1.0.0`.
+
 ## [1.7.0] - 2026-12-28
 
 ### Added

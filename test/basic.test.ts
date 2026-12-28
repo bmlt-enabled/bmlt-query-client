@@ -2,6 +2,7 @@
  * Basic integration tests using the NYC demo server
  */
 
+import pkg from '../package.json';
 import { describe, test, expect } from 'vitest';
 import { BmltClient, Weekday, VenueType, BmltQueryError } from '../src/index';
 
@@ -284,7 +285,8 @@ describe('BMLT Query Client - Basic Tests', () => {
 
   test('should handle user agent configuration', () => {
     // Test getting default user agent
-    expect(client.getUserAgent()).toBe('bmlt-query-client/1.0.0');
+    const defaultUserAgent = client.getUserAgent();
+    expect(defaultUserAgent).toBe(`bmlt-query-client/${pkg.version}`);
 
     // Test setting custom user agent
     const customUserAgent = 'my-custom-app/2.1.0';
@@ -296,7 +298,7 @@ describe('BMLT Query Client - Basic Tests', () => {
     expect(() => client.setUserAgent('   ')).toThrow('User agent must be a non-empty string');
 
     // Reset user agent for other tests
-    client.setUserAgent('bmlt-query-client/1.0.0');
+    client.setUserAgent(defaultUserAgent);
   });
 
   test('should handle timeout configuration', () => {

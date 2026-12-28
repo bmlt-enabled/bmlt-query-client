@@ -6,6 +6,7 @@ import pRetry, { AbortError } from 'p-retry';
 import PQueue from 'p-queue';
 import { GeocodeResult, GeocodeOptions, RateLimitOptions, BmltError, Coordinates } from '../types';
 import { BmltQueryError, BmltErrorType, ErrorHandler } from '../utils/errors';
+import { defaultUserAgent, userAgentHeaders } from '../utils/user-agent';
 
 export interface NominatimResponse {
   place_id: number;
@@ -45,7 +46,7 @@ export class GeocodingService {
     const {
       retryCount = 3,
       timeout = 10000,
-      userAgent = 'bmlt-query-client/1.0.0',
+      userAgent = defaultUserAgent(),
       countryCode,
       viewbox,
       bounded = false,
@@ -86,9 +87,7 @@ export class GeocodingService {
     try {
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'User-Agent': userAgent,
-        },
+        headers: userAgentHeaders(userAgent),
         signal: controller.signal,
       });
 
