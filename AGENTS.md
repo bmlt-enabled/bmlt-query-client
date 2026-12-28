@@ -126,7 +126,7 @@ The geocoding service (`src/services/geocoding.ts`) calls OpenStreetMap Nominati
 GitHub Actions (`.github/workflows/ci-cd.yml`):
 
 - **test job**: runs on push and PRs; matrix over Node 22 and 24; runs lint → build → test.
-- **publish job**: triggered on version tags (`v*`); publishes to NPM using `NPM_TOKEN` secret and creates a GitHub Release.
+- **publish job**: triggered on version tags (`v*`); publishes to NPM with trusted publishing (OIDC, no token) and creates a GitHub Release.
 - **security job**: runs `npm audit --audit-level moderate` on every push/PR.
 
 Publishing is tag-driven. To release, create and push a semver tag (e.g., `v1.1.0`).

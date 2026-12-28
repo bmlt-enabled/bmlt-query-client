@@ -234,6 +234,8 @@ export class ErrorHandler {
    * Handle and transform fetch errors
    */
   static handleFetchError(error: unknown, response?: Response): BmltQueryError {
+    if (error instanceof BmltQueryError) return error;
+
     // Handle AbortError (timeout)
     if (error instanceof Error && error.name === 'AbortError') {
       return ErrorFactory.createTimeoutError('Request timeout', error);
@@ -262,6 +264,26 @@ export class ErrorHandler {
       undefined,
       new Error(String(error))
     );
+  }
+
+  /**
+   * Build an error from an HTTP error response, using the server's own explanation when
+   * it sent one. The parsed body (or the raw text) is available as `error.response`.
+   */
+  static handleErrorResponse(response: Response, body: string): BmltQueryError {
+    let details: unknown = body || undefined;
+    let explanation: unknown;
+    try {
+      details = JSON.parse(body);
+      explanation = (details as { message?: unknown } | null)?.message;
+    } catch {
+      // Plain text can be shown as is; an HTML error page can't
+      if (!body.trimStart().startsWith('<')) explanation = body.trim().slice(0, 500);
+    }
+    const reason =
+      typeof explanation === 'string' && explanation ? explanation : response.statusText;
+    const message = reason ? `HTTP ${response.status}: ${reason}` : `HTTP ${response.status}`;
+    return ErrorFactory.createApiError(message, response.status, details);
   }
 
   /**

@@ -5,6 +5,7 @@
 import {
   SearchResultsParams,
   Meeting,
+  Format,
   MeetingsWithFormats,
   Weekday,
   VenueType,
@@ -315,7 +316,8 @@ export class MeetingQueryBuilder {
   }
 
   /**
-   * Include formats used in search results
+   * Include formats used in search results. Run the query with executeWithFormats()
+   * to get them; execute() returns meetings only.
    */
   includeFormats(): this {
     this.params.get_used_formats = true;
@@ -323,7 +325,8 @@ export class MeetingQueryBuilder {
   }
 
   /**
-   * Return only formats (requires includeFormats)
+   * Return only the formats used by the matching meetings.
+   * Run the query with executeFormats(); execute() throws, as there are no meetings to return.
    */
   formatsOnly(): this {
     this.params.get_used_formats = true;
@@ -384,6 +387,14 @@ export class MeetingQueryBuilder {
   }
 
   /**
+   * Execute the search and return only the formats used by the matching meetings
+   */
+  async executeFormats(): Promise<Format[]> {
+    const { get_used_formats, get_formats_only, ...params } = this.params;
+    return this.client.searchFormats(params);
+  }
+
+  /**
    * Execute the search by geocoding an address first
    */
   async executeNearAddress(
@@ -416,8 +427,8 @@ export class QuickSearch {
    * Search for today's meetings
    */
   today(): MeetingQueryBuilder {
-    const today = new Date().getDay();
-    const weekday = today === 0 ? Weekday.SUNDAY : (today as Weekday);
+    // getDay() is 0-6 from Sunday, BMLT weekdays are 1-7 from Sunday
+    const weekday = (new Date().getDay() + 1) as Weekday;
     return new MeetingQueryBuilder(this.client).onWeekdays(weekday);
   }
 
@@ -442,10 +453,11 @@ export class QuickSearch {
   }
 
   /**
-   * Search for evening meetings (after 5 PM)
+   * Search for evening meetings (5 PM or later)
    */
   evening(): MeetingQueryBuilder {
-    return new MeetingQueryBuilder(this.client).startingAfter(17);
+    // The server only returns meetings starting later than this, so 17:00 would skip 5 PM meetings
+    return new MeetingQueryBuilder(this.client).startingAfter(16, 59);
   }
 
   /**
@@ -475,9 +487,15 @@ export class QuickSearch {
    * `Intl.DateTimeFormat().resolvedOptions().timeZone`) to reckon any further
    * weekday/time filters in their local zone. Aggregator-mode only — on
    * ordinary root servers the ordering params are ignored.
+   *
+   * Returns the first 50 meetings, because the aggregator answers a query that has no
+   * narrowing filter or page size with an empty list. Use paginate() for more.
    */
   virtualSoonest(tz?: string): MeetingQueryBuilder {
-    const builder = new MeetingQueryBuilder(this.client).virtualOrHybrid().sortByNextStart();
+    const builder = new MeetingQueryBuilder(this.client)
+      .virtualOrHybrid()
+      .sortByNextStart()
+      .paginate(50);
     return tz ? builder.targetTimeZone(tz) : builder;
   }
 

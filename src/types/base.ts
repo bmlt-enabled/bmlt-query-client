@@ -52,6 +52,7 @@ export enum Language {
   ENGLISH = 'en',
   SPANISH = 'es',
   PERSIAN = 'fa',
+  FINNISH = 'fi',
   FRENCH = 'fr',
   ITALIAN = 'it',
   POLISH = 'pl',
@@ -74,7 +75,7 @@ export interface GeocodeOptions {
   retryCount?: number;
   timeout?: number;
   userAgent?: string;
-  /** Country code for region bias (e.g., 'us', 'ca', 'gb') */
+  /** Only return results in this country (e.g., 'us', 'ca', 'gb'). Default: worldwide */
   countryCode?: string;
   /** Viewbox for region bias [minLon, minLat, maxLon, maxLat] */
   viewbox?: [number, number, number, number];

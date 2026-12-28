@@ -371,11 +371,11 @@ console.log(client.getDefaultFormat());
 const client = new BmltClient({
   serverURL: 'https://your-server.org/main_server', // Required
   defaultFormat: BmltDataFormat.JSON, // Optional
-  timeout: 30000, // 30 seconds
+  timeout: 30000, // Give up after 30 seconds without data
   userAgent: 'my-app/1.0.0', // Custom user agent
   enableGeocoding: true, // Enable address search
   geocodingOptions: {
-    countryCode: 'us', // Bias results to US
+    countryCode: 'us', // Only find addresses in the US (default: worldwide)
     retryCount: 3, // Retry failed requests
     timeout: 10000, // Geocoding timeout
   },
@@ -388,7 +388,7 @@ const client = new BmltClient({
 const client = new BmltClient({
   serverURL: 'https://your-server.org/main_server',
   geocodingOptions: {
-    countryCode: 'us', // ISO country code bias
+    countryCode: 'us', // Limit results to this ISO country code
     viewbox: [-74.2, 40.4, -73.7, 40.9], // Geographic bounding box [w,s,e,n]
     bounded: true, // Restrict to viewbox
     retryCount: 3, // Request retry attempts

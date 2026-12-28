@@ -4,6 +4,9 @@
 
 import { BmltDataFormat, BmltEndpoint } from '../types';
 
+/** Parameters the server switches on when present, whatever the value, so false must omit them */
+const PRESENCE_PARAMS = new Set(['get_used_formats', 'get_formats_only']);
+
 export interface URLBuilderOptions {
   serverURL: string;
   format: BmltDataFormat;
@@ -37,6 +40,8 @@ export function buildBmltURL(options: URLBuilderOptions): string {
             queryParams.append(`${key}[]`, item.toString());
           }
         });
+      } else if (value === false && PRESENCE_PARAMS.has(key)) {
+        return;
       } else if (typeof value === 'boolean') {
         queryParams.set(key, value ? '1' : '0');
       } else {
@@ -211,15 +216,16 @@ export function validateCoordinates(latitude: number, longitude: number): void {
 }
 
 /**
- * Validate radius values
+ * Validate radius values. A negative whole number is BMLT's auto-radius: -10 finds
+ * roughly the nearest 10 meetings.
  */
 export function validateRadius(radius: number): void {
   if (typeof radius !== 'number' || isNaN(radius)) {
     throw new Error('Radius must be a valid number');
   }
 
-  if (radius <= 0) {
-    throw new Error('Radius must be greater than 0');
+  if (radius === 0 || (radius < 0 && !Number.isInteger(radius))) {
+    throw new Error('Radius must be greater than 0, or a negative whole number for auto-radius');
   }
 }
 
