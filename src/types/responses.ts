@@ -131,6 +131,9 @@ export interface Meeting {
   /** Root server URI (for aggregator mode) */
   root_server_uri?: string;
 
+  /** Root server ID (aggregator mode only) */
+  root_server_id?: number;
+
   /**
    * The meeting's ID on its own root server (aggregator mode only, BMLT Server 4.2.9+).
    * `id_bigint` is the aggregator's ID; use this when linking back to the source server.
@@ -142,6 +145,39 @@ export interface Meeting {
 
   /** Distance from search point in miles (undefined when not a geographic search) */
   distance_in_miles?: number;
+}
+
+/** A meeting in the TSML format (12 Step Meeting List), from a search with `format: 'tsml'` */
+export interface TsmlMeeting {
+  /** Weekday (0=Sunday, 6=Saturday), unlike the 1-7 used by Meeting */
+  day: number | null;
+  /** Start time (HH:MM) */
+  time: string | null;
+  /** End time (HH:MM) */
+  end_time: string | null;
+  name: string;
+  location: string;
+  formatted_address: string;
+  address: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+  /** TSML meeting type codes */
+  types: string[];
+  location_notes: string;
+  notes: string;
+  /** "latitude,longitude", or null for virtual meetings */
+  coordinates: string | null;
+  slug: string;
+  updated: string | null;
+  /** Service body name */
+  region: string;
+  regions: string[];
+  conference_url: string | null;
+  conference_url_notes: string | null;
+  conference_phone: string | null;
+  conference_phone_notes: string | null;
 }
 
 export interface Format {
@@ -168,6 +204,9 @@ export interface Format {
 
   /** Root server URI (for aggregator mode) */
   root_server_uri?: string;
+
+  /** Root server ID (aggregator mode only) */
+  root_server_id?: number;
 }
 
 export interface ServiceBody {
@@ -198,49 +237,55 @@ export interface ServiceBody {
   /** Meeting update form URL, e.g. a BMLT Workflow page (BMLT Server 4.2.9+; empty string when unset) */
   meeting_update_url?: string;
 
-  /** Root server URI (for aggregator mode) */
-  root_server_uri?: string;
+  /** Contact email (only when the server is set to include it) */
+  contact_email?: string;
+
+  /** Root server ID (aggregator mode only) */
+  root_server_id?: number;
 }
 
 export interface Change {
+  /** When the change was made, as a Unix timestamp in seconds */
+  date_int: string;
+
+  /** When the change was made, for display (e.g. "7:30 PM, 12/28/2026") */
+  date_string: string;
+
+  /** Change type (e.g. "comdef_change_type_new", "comdef_change_type_change", "comdef_change_type_delete") */
+  change_type: string;
+
   /** Change ID */
   change_id: string;
 
-  /** Meeting ID affected by change */
+  /** ID of the changed meeting */
   meeting_id: string;
+
+  /** Meeting name, from before the change when available (may be empty string) */
+  meeting_name: string;
+
+  /** ID of the user who made the change */
+  user_id: string;
+
+  /** Name of the user who made the change (may be empty string) */
+  user_name: string;
 
   /** Service body ID */
   service_body_id: string;
 
-  /** User ID who made change */
-  user_id: string;
+  /** Service body name (may be empty string) */
+  service_body_name: string;
 
-  /** User name who made change */
-  user_name: string;
+  /** "1" if the change left a meeting record, "0" if not (e.g. a deletion) */
+  meeting_exists: string;
 
-  /** Change date (YYYY-MM-DD) */
-  change_date: string;
+  /** Human-readable description of the change (may be empty string) */
+  details: string;
 
-  /** Change time (HH:MM:SS) */
-  change_time: string;
-
-  /** Change type */
-  change_type: string;
-
-  /** Change description */
-  change_description: string;
-
-  /** Meeting name before change */
-  original_meeting_name?: string;
-
-  /** Meeting name after change */
-  changed_meeting_name?: string;
-
-  /** JSON object with detailed changes */
-  json_data?: unknown;
-
-  /** Root server URI (for aggregator mode) */
-  root_server_uri?: string;
+  /** Meeting field values before and after the change; either can be missing */
+  json_data: {
+    before?: Record<string, unknown>;
+    after?: Record<string, unknown>;
+  };
 }
 
 export interface ServerInfo {
@@ -292,8 +337,8 @@ export interface ServerInfo {
   /** Comma-separated list of meeting fields available in search results */
   available_keys: string;
 
-  /** Google Maps API key */
-  google_api_key: string;
+  /** Google Maps API key (null in aggregator mode) */
+  google_api_key: string | null;
 
   /** Database migration version */
   dbVersion: string;
@@ -345,15 +390,16 @@ export interface FieldKey {
   description: string;
 }
 
+/**
+ * One distinct value of the requested field and the meetings that have it. The value is
+ * under the name of the requested field, e.g. `{ location_province: 'NY', ids: '1,2,3' }`.
+ */
 export interface FieldValue {
-  /** Field key */
-  key: string;
+  /** Comma-separated meeting IDs */
+  ids: string;
 
-  /** Field value */
-  value: string;
-
-  /** Meeting ID */
-  meeting_id: string;
+  /** The value, under the requested `meeting_key`; an empty value is the string "NULL" */
+  [meetingKey: string]: string;
 }
 
 /**

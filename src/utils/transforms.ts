@@ -12,18 +12,25 @@ const optNum = (v: unknown): number | undefined => {
   return num(v);
 };
 
+const NUMBER_FIELDS = [
+  'weekday_tinyint',
+  'venue_type',
+  'published',
+  'latitude',
+  'longitude',
+] as const;
+const DISTANCE_FIELDS = ['distance_in_km', 'distance_in_miles'] as const;
+
+/** Convert only the fields the server sent, as data_field_key can leave any of them out */
 export function transformMeeting(raw: unknown): Meeting {
-  const r = raw as Record<string, unknown>;
-  return {
-    ...(r as unknown as Meeting),
-    weekday_tinyint: num(r.weekday_tinyint),
-    venue_type: num(r.venue_type),
-    published: num(r.published),
-    latitude: num(r.latitude),
-    longitude: num(r.longitude),
-    distance_in_km: optNum(r.distance_in_km),
-    distance_in_miles: optNum(r.distance_in_miles),
-  };
+  const meeting = { ...(raw as Record<string, unknown>) };
+  for (const field of NUMBER_FIELDS) {
+    if (field in meeting) meeting[field] = num(meeting[field]);
+  }
+  for (const field of DISTANCE_FIELDS) {
+    if (field in meeting) meeting[field] = optNum(meeting[field]);
+  }
+  return meeting as unknown as Meeting;
 }
 
 export function transformServerInfo(raw: unknown): ServerInfo {

@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
+### Added
+
+- `Language.FINNISH`, and `getFormats({ lang_enum: [...] })` for several languages at once.
+- `root_server_ids` for `getFormats()` and `getServiceBodies()`, and `root_server_id` on `Meeting`, `Format` and `ServiceBody` (aggregator mode only).
+- `ServiceBody.contact_email`, `formats_comparison_operator: 'AND'` and `advanced_published: 1`.
+- `BmltClient.searchFormats()` and `MeetingQueryBuilder.executeFormats()` return only the formats used by the meetings matching a search.
+- `TsmlMeeting` type, returned by `searchMeetings({ format: BmltDataFormat.TSML })`.
+- `searchMeetingsByAddress` and `searchMeetingsByCoordinates` accept a negative whole-number radius (BMLT auto-radius): `-10` finds roughly the nearest 10 meetings.
+
+### Changed
+
+- **Types:** `Change` and `FieldValue` now match what the server sends, which can cause compile errors in code that used the old fields (they were always `undefined`). `Change` has `date_int`, `date_string`, `meeting_name`, `service_body_name`, `meeting_exists` and `details` instead of `change_date`, `change_time`, `change_description`, `original_meeting_name`, `changed_meeting_name` and `root_server_uri`. `FieldValue` is `{ [meeting_key]: value, ids: '1,2,3' }`.
+- **Types:** `ServerInfo.google_api_key` can be `null` (aggregator mode), and `ServiceBody.root_server_uri` is removed, as the server never sends it.
+- Addresses with no match fail right away instead of being retried for about 7 seconds.
+- The `timeout` option now covers the response body and restarts whenever data arrives, so stalled downloads fail and slow ones that keep moving don't.
+- HTTP errors include the server's explanation in `message`, and the response body in `response`.
+- `QuickSearch.evening()` includes meetings starting at exactly 5:00 PM.
+- Geocoding now searches worldwide by default. It was limited to the US, so addresses elsewhere were not found or matched a US place of the same name. Set `geocodingOptions.countryCode: 'us'` to keep the old behavior.
+- Coordinate and address searches without a radius now return roughly the nearest 10 meetings. The server answers these with an empty list.
+- `QuickSearch.virtualSoonest()` returns the first 50 meetings by default, because the aggregator answers an unfiltered, unpaged query with an empty list.
+- `clearGeocodingQueue()` now makes waiting geocoding requests reject with an `AbortError` instead of never settling (`p-queue` 10).
+- Updated `p-queue` to 10 and `p-retry` to 9.
+
+### Fixed
+
+- The client's `userAgent` option is also used for geocoding, unless `geocodingOptions.userAgent` is set.
+- `reverseGeocode()` rejects with a geocoding error when nothing is found, instead of returning `NaN` coordinates.
+- `QuickSearch.today()` searched for yesterday's meetings on every day except Sunday.
+- `includeFormats().execute()` and `searchMeetings({ get_used_formats })` no longer crash; they return the meetings. `formatsOnly().execute()` now throws an error pointing to `executeFormats()`.
+- `get_used_formats: false` and `get_formats_only: false` are left out of the request, because the server turns them on for any value.
+- Meeting fields left out by `data_field_key` (`selectFields()`) are no longer added as `NaN`, and TSML meetings are no longer given `NaN` fields.
+- `searchMeetingsWithFormats()` no longer crashes when the server returns a bare empty list.
+
 ## [1.6.0] - 2026-10-08
 
 ### Added

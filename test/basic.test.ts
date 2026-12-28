@@ -216,6 +216,10 @@ describe('BMLT Query Client - Basic Tests', () => {
     const values = await client.getFieldValues({ meeting_key: 'meeting_name' });
     expect(Array.isArray(values)).toBe(true);
     expect(values.length).toBeGreaterThan(0);
+    values.forEach(value => {
+      expect(Object.keys(value).sort()).toEqual(['ids', 'meeting_name']);
+      expect(value.ids).toMatch(/^\d+(,\d+)*$/);
+    });
   });
 
   test('should get meeting changes within a date range', async () => {

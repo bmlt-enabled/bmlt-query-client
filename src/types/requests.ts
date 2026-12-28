@@ -32,8 +32,8 @@ export interface SearchResultsParams extends BaseSearchParams {
   /** Include meetings with specific formats */
   formats?: number | number[];
 
-  /** Use OR logic for format matching (default is AND) */
-  formats_comparison_operator?: 'OR';
+  /** Whether meetings must have all of the formats (AND, the default) or any of them (OR) */
+  formats_comparison_operator?: 'AND' | 'OR';
 
   /** Include meetings from specific service bodies */
   services?: number | number[];
@@ -139,8 +139,8 @@ export interface SearchResultsParams extends BaseSearchParams {
   /** Page number (defaults to 1) */
   page_num?: number;
 
-  /** Published status: undefined=published only, 0=all, -1=unpublished only */
-  advanced_published?: 0 | -1;
+  /** Published status: 1=published only (the default), 0=all, -1=unpublished only */
+  advanced_published?: 1 | 0 | -1;
 
   /** Include specific root server IDs (for aggregator mode) */
   root_server_ids?: number | number[];
@@ -166,7 +166,10 @@ export interface GeographicSearchParams {
   >;
 }
 
-export interface FormatsParams extends BaseSearchParams {
+export interface FormatsParams extends Omit<BaseSearchParams, 'lang_enum'> {
+  /** Language for format names; pass an array to get each format in several languages */
+  lang_enum?: Language | Language[];
+
   /** Show all formats */
   show_all?: boolean;
 
@@ -175,6 +178,9 @@ export interface FormatsParams extends BaseSearchParams {
 
   /** Array of format key strings to filter by */
   key_strings?: string[];
+
+  /** Include (positive) or exclude (negative) specific root server IDs (aggregator mode only) */
+  root_server_ids?: number | number[];
 }
 
 export interface ServiceBodiesParams extends BaseSearchParams {
@@ -186,6 +192,9 @@ export interface ServiceBodiesParams extends BaseSearchParams {
 
   /** Include parent service bodies */
   parents?: boolean;
+
+  /** Include (positive) or exclude (negative) specific root server IDs (aggregator mode only) */
+  root_server_ids?: number | number[];
 }
 
 export interface ChangesParams extends BaseSearchParams {

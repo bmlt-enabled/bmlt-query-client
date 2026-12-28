@@ -8,6 +8,7 @@ import {
   BmltEndpoint,
   BmltError,
   Meeting,
+  TsmlMeeting,
   Format,
   MeetingsWithFormats,
   ServiceBody,
@@ -44,7 +45,10 @@ export interface BmltClientOptions {
   /** Default data format */
   defaultFormat?: BmltDataFormat;
 
-  /** HTTP request timeout in milliseconds */
+  /**
+   * How long to wait for the server, in milliseconds. The clock restarts whenever data
+   * arrives, so a slow download that keeps moving is not cut off, but a stalled one is.
+   */
   timeout?: number;
 
   /** User agent string */
@@ -55,6 +59,40 @@ export interface BmltClientOptions {
 
   /** Enable automatic geocoding for address searches */
   enableGeocoding?: boolean;
+}
+
+/** Read a response body, calling onData for every chunk that arrives */
+async function readBody(response: Response, onData: () => void): Promise<string> {
+  if (!response.body) return response.text();
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    onData();
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/** Meetings to look for when a coordinate search gives no radius (BMLT auto-radius) */
+const DEFAULT_NEAREST_MEETINGS = 10;
+
+/**
+ * The server answers a coordinate search that has no radius with an empty list, so ask
+ * for the nearest meetings instead. Requesting a distance field is the one case where
+ * the server accepts a missing radius, so that is left alone.
+ */
+function withDefaultRadius(params: SearchResultsParams): SearchResultsParams {
+  const { lat_val, long_val, geo_width, geo_width_km, data_field_key } = params;
+  if (lat_val === undefined || long_val === undefined) return params;
+  if (geo_width !== undefined || geo_width_km !== undefined) return params;
+
+  const fields = data_field_key?.split(',') ?? [];
+  if (fields.includes('distance_in_miles') || fields.includes('distance_in_km')) return params;
+
+  return { ...params, geo_width: -DEFAULT_NEAREST_MEETINGS };
 }
 
 export class BmltClient {
@@ -82,7 +120,7 @@ export class BmltClient {
 
     // Initialize geocoding service if enabled
     if (enableGeocoding) {
-      this.geocodingService = new GeocodingService(geocodingOptions);
+      this.geocodingService = new GeocodingService({ userAgent, ...geocodingOptions });
     }
   }
 
@@ -98,26 +136,29 @@ export class BmltClient {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const restartTimeout = () => {
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => controller.abort(), this.timeout);
+      };
+      let responseText: string;
 
+      restartTimeout();
       try {
         response = await fetch(url, {
           method: 'GET',
           headers: { 'User-Agent': this.userAgent },
           signal: controller.signal,
         });
+        restartTimeout();
+        responseText = await readBody(response, restartTimeout);
       } finally {
         clearTimeout(timeoutId);
       }
 
       if (!response.ok) {
-        throw ErrorHandler.handleFetchError(
-          new Error(`HTTP ${response.status}: ${response.statusText}`),
-          response
-        );
+        throw ErrorHandler.handleErrorResponse(response, responseText);
       }
-
-      const responseText = await response.text();
 
       if (format === BmltDataFormat.CSV) return responseText as T;
 
@@ -178,15 +219,36 @@ export class BmltClient {
   }
 
   /**
-   * Search for meetings
+   * Search for meetings.
+   *
+   * Always resolves to meetings only: `get_used_formats` is ignored here because it changes
+   * the response shape. Use searchMeetingsWithFormats() for meetings and formats, or
+   * searchFormats() for formats only.
+   *
+   * A search by `lat_val`/`long_val` without a radius returns roughly the nearest 10 meetings.
+   *
+   * With the TSML format the meetings are returned as TsmlMeeting, exactly as the server sent them.
    */
-  async searchMeetings(params: SearchResultsParams = {}): Promise<Meeting[]> {
-    const { format = this.defaultFormat, ...searchParams } = params;
+  async searchMeetings(
+    params: SearchResultsParams & { format: BmltDataFormat.TSML }
+  ): Promise<TsmlMeeting[]>;
+  async searchMeetings(params?: SearchResultsParams): Promise<Meeting[]>;
+  async searchMeetings(params: SearchResultsParams = {}): Promise<Meeting[] | TsmlMeeting[]> {
+    const {
+      format = this.defaultFormat,
+      get_used_formats: _usedFormats,
+      get_formats_only: formatsOnly,
+      ...searchParams
+    } = params;
+    if (formatsOnly) {
+      throw new Error('get_formats_only returns no meetings. Use searchFormats() instead');
+    }
     const result = await this.makeRequest<unknown[]>(
       BmltEndpoint.GET_SEARCH_RESULTS,
-      searchParams,
+      { ...withDefaultRadius(searchParams) },
       format
     );
+    if (format === BmltDataFormat.TSML) return result as TsmlMeeting[];
     return result.map(transformMeeting);
   }
 
@@ -203,11 +265,13 @@ export class BmltClient {
     params: Omit<SearchResultsParams, 'get_used_formats' | 'get_formats_only'> = {}
   ): Promise<MeetingsWithFormats> {
     const { format = this.defaultFormat, ...searchParams } = params;
-    const result = await this.makeRequest<{ meetings: unknown[]; formats: Format[] }>(
+    const result = await this.makeRequest<{ meetings: unknown[]; formats: Format[] } | []>(
       BmltEndpoint.GET_SEARCH_RESULTS,
-      { ...searchParams, get_used_formats: true },
+      { ...withDefaultRadius(searchParams), get_used_formats: true },
       format
     );
+    // The server sends a bare [] when a required filter is missing
+    if (Array.isArray(result)) return { meetings: [], formats: [] };
     return {
       meetings: result.meetings.map(transformMeeting),
       formats: result.formats,
@@ -215,7 +279,24 @@ export class BmltClient {
   }
 
   /**
-   * Search for meetings by geographic location using geocoding
+   * Get only the formats used by the meetings matching a search
+   */
+  async searchFormats(
+    params: Omit<SearchResultsParams, 'get_used_formats' | 'get_formats_only'> = {}
+  ): Promise<Format[]> {
+    const { format = this.defaultFormat, ...searchParams } = params;
+    const result = await this.makeRequest<{ formats: Format[] } | []>(
+      BmltEndpoint.GET_SEARCH_RESULTS,
+      { ...withDefaultRadius(searchParams), get_formats_only: true },
+      format
+    );
+    return Array.isArray(result) ? [] : result.formats;
+  }
+
+  /**
+   * Search for meetings by geographic location using geocoding.
+   * A negative whole-number radius finds roughly that many of the nearest meetings
+   * (BMLT auto-radius). Without a radius, roughly the nearest 10 are returned.
    */
   async searchMeetingsByAddress(params: GeographicSearchParams): Promise<Meeting[]> {
     if (!this.geocodingService) {
@@ -248,7 +329,9 @@ export class BmltClient {
   }
 
   /**
-   * Search for meetings by coordinates
+   * Search for meetings by coordinates.
+   * A negative whole-number radius finds roughly that many of the nearest meetings
+   * (BMLT auto-radius). Without a radius, roughly the nearest 10 are returned.
    */
   async searchMeetingsByCoordinates(
     coordinates: Coordinates,

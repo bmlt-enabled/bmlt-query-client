@@ -16,7 +16,7 @@ A comprehensive TypeScript client for querying BMLT (Basic Meeting List Tool) se
 ### 🌍 Geocoding Service
 
 - **Nominatim Integration** - OpenStreetMap-based geocoding
-- **US Region Bias** - Defaults to US (`countryCode: 'us'`)
+- **Worldwide Geocoding** - Optionally limited to one country (e.g. `countryCode: 'us'`)
 - **Custom Region Support** - Country codes and viewbox restrictions
 - **First Result Selection** - Always takes the most relevant result
 - **Rate Limiting** - Respects Nominatim's 1-request-per-second limit

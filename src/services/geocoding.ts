@@ -2,7 +2,7 @@
  * Nominatim geocoding service with retry logic and rate limiting
  */
 
-import pRetry from 'p-retry';
+import pRetry, { AbortError } from 'p-retry';
 import PQueue from 'p-queue';
 import { GeocodeResult, GeocodeOptions, RateLimitOptions, BmltError, Coordinates } from '../types';
 import { BmltQueryError, BmltErrorType, ErrorHandler } from '../utils/errors';
@@ -36,7 +36,8 @@ export interface NominatimResponse {
 export class GeocodingService {
   private baseURL: string;
   private queue: PQueue;
-  private readonly defaultOptions: Required<Omit<GeocodeOptions, 'viewbox'>> & {
+  private readonly defaultOptions: Required<Omit<GeocodeOptions, 'viewbox' | 'countryCode'>> & {
+    countryCode?: string;
     viewbox?: [number, number, number, number];
   };
 
@@ -45,7 +46,7 @@ export class GeocodingService {
       retryCount = 3,
       timeout = 10000,
       userAgent = 'bmlt-query-client/1.0.0',
-      countryCode = 'us',
+      countryCode,
       viewbox,
       bounded = false,
       intervalCap = 1,
@@ -70,7 +71,7 @@ export class GeocodingService {
       intervalCap,
       interval,
       concurrency,
-      carryoverConcurrencyCount,
+      carryoverIntervalCount: carryoverConcurrencyCount,
       ...rateLimitOptions,
     });
   }
@@ -149,7 +150,7 @@ export class GeocodingService {
               dedupe: 1,
             };
 
-            // Add country code bias if specified
+            // Limit results to a country if specified
             if (geocodeOptions.countryCode) {
               searchParams.countrycodes = geocodeOptions.countryCode;
             }
@@ -175,9 +176,12 @@ export class GeocodingService {
             );
 
             if (!response || response.length === 0) {
-              throw new BmltQueryError(
-                BmltErrorType.GEOCODING_ERROR,
-                `No results found for address: ${address}`
+              // Asking again won't help; AbortError makes pRetry reject with the inner error
+              throw new AbortError(
+                new BmltQueryError(
+                  BmltErrorType.GEOCODING_ERROR,
+                  `No results found for address: ${address}`
+                )
               );
             }
 
@@ -290,12 +294,14 @@ export class GeocodingService {
               geocodeOptions.userAgent
             );
 
-            if (!response) {
-              const error: BmltError = new Error(
-                `No results found for coordinates: ${coordinates.latitude}, ${coordinates.longitude}`
+            // With no match Nominatim answers 200 with { error: 'Unable to geocode' }
+            if (!response?.lat || !response.lon) {
+              throw new AbortError(
+                new BmltQueryError(
+                  BmltErrorType.GEOCODING_ERROR,
+                  `No results found for coordinates: ${coordinates.latitude}, ${coordinates.longitude}`
+                )
               );
-              error.name = 'GeocodingError';
-              throw error;
             }
 
             const result = response;
